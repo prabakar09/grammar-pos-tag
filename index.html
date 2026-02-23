@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>POS Grammar Exercise</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            background:
+                linear-gradient(rgba(0,0,0,0.65), rgba(0,0,0,0.65)),
+                url("https://images.unsplash.com/photo-1524995997946-a1c2e315a42f");
+            background-size: cover;
+            background-position: center;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 1000px;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(18px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0px 20px 60px rgba(0,0,0,0.6);
+            overflow-y: auto;
+            max-height: 95vh;
+        }
+
+        h2 {
+            margin-bottom: 10px;
+        }
+
+        input {
+            width: 80%;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            outline: none;
+            font-size: 16px;
+            margin: 10px 0;
+        }
+
+        button {
+            padding: 10px 22px;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(135deg, #ff00cc, #3333ff);
+            color: white;
+            cursor: pointer;
+            margin: 10px;
+        }
+
+        table {
+            width: 100%;
+            margin-top: 20px;
+            border-collapse: collapse;
+            background: rgba(255,255,255,0.12);
+        }
+
+        th {
+            background: rgba(0,0,0,0.4);
+            padding: 12px;
+        }
+
+        td {
+            padding: 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            text-align: center;
+        }
+
+        select {
+            padding: 6px;
+            border-radius: 6px;
+            border: none;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 22px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 20px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(135deg, #00f260, #0575e6);
+            transition: 0.5s;
+        }
+
+        .result-box {
+            margin-top: 10px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .visitor {
+            margin-bottom: 10px;
+            font-size: 16px;
+            color: #00ffcc;
+        }
+
+        .history-title {
+            margin-top: 25px;
+            font-size: 20px;
+            color: #00ffcc;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2> POS Grammar Exercise </h2>
+
+    <div class="visitor" id="visitorCount"></div>
+    <div class="visitor" id="lastUser"></div>
+
+    <!-- USERNAME INPUT -->
+    <input type="text" id="username" placeholder="Enter your name">
+    <button onclick="startQuiz()">Start</button>
+
+    <!-- QUIZ SECTION (HIDDEN UNTIL USER ENTERS NAME) -->
+    <div id="quizSection" style="display:none;">
+        <input type="text" id="sentence" placeholder="Enter your sentence">
+        <br>
+        <button onclick="generateTable()">Generate Table</button>
+        <button onclick="checkAnswers()">Check Answers</button>
+       
+
+        <table id="posTable"></table>
+
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <div class="result-box" id="score"></div>
+        <div class="result-box" id="percentage"></div>
+        <div class="result-box" id="result"></div>
+        <div class="result-box" id="wordCount"></div>
+
+        <div class="history-title">📊 Student History</div>
+        <table id="historyTable">
+            <tr>
+                <th>Name</th>
+                <th>Score</th>
+                <th>Percentage</th>
+                <th>Result</th>
+            </tr>
+        </table>
+    </div>
+
+</div>
+
+<script>
+
+/* VISITOR COUNTER */
+let visitCount = localStorage.getItem("visitCount");
+visitCount = visitCount ? parseInt(visitCount) + 1 : 1;
+localStorage.setItem("visitCount", visitCount);
+document.getElementById("visitorCount").innerHTML =
+    "🌍 Total Visits: " + visitCount;
+
+/* LAST USER */
+let lastUser = localStorage.getItem("lastUser") || "None";
+document.getElementById("lastUser").innerHTML =
+    "👤 Last User: " + lastUser;
+
+/* LOAD HISTORY */
+loadHistory();
+
+let words = [];
+const posOptions = ["Noun","Verb","Adjective","Adverb","Preposition","Determiner","Pronoun","Conjunction"];
+
+/* SHOW QUIZ AFTER USER ENTERS NAME */
+function startQuiz() {
+    const name = document.getElementById("username").value.trim();
+    if (!name) {
+        alert("Enter your name first ");
+        return;
+    }
+    document.getElementById("quizSection").style.display = "block";
+    localStorage.setItem("lastUser", name);
+}
+
+/* GENERATE TABLE */
+function generateTable() {
+    const sentence = document.getElementById("sentence").value.trim();
+    if (!sentence) {
+        alert("Enter a sentence ");
+        return;
+    }
+
+    words = sentence.split(/\s+/);
+
+    let tableHTML = `<tr><th>Word</th><th>Choose POS</th></tr>`;
+    words.forEach((word, index) => {
+        tableHTML += `
+            <tr>
+                <td>${word}</td>
+                <td>
+                    <select id="word_${index}">
+                        ${posOptions.map(pos =>
+                            `<option value="${pos}">${pos}</option>`
+                        ).join("")}
+                    </select>
+                </td>
+            </tr>`;
+    });
+
+    document.getElementById("posTable").innerHTML = tableHTML;
+    resetResults();
+}
+
+/* CHECK ANSWERS */
+function checkAnswers() {
+    const name = document.getElementById("username").value || "Student";
+    localStorage.setItem("lastUser", name);
+
+    let score = 0;
+    const determiners = ["the","a","an"];
+    const prepositions = ["in","on","at","by","with","to","from","of"];
+    const pronouns = ["i","you","he","she","it","we","they"];
+    const conjunctions = ["and","or","but","because"];
+    const verbs = ["is","am","are","run","runs","jump","jumps"];
+
+    words.forEach((word, index) => {
+        let selectBox = document.getElementById("word_" + index);
+        let userAnswer = selectBox.value;
+        let cleanWord = word.toLowerCase();
+        let correctAnswer = "Noun";
+
+        if (determiners.includes(cleanWord)) correctAnswer = "Determiner";
+        else if (pronouns.includes(cleanWord)) correctAnswer = "Pronoun";
+        else if (prepositions.includes(cleanWord)) correctAnswer = "Preposition";
+        else if (conjunctions.includes(cleanWord)) correctAnswer = "Conjunction";
+        else if (cleanWord.endsWith("ly")) correctAnswer = "Adverb";
+        else if (cleanWord.endsWith("ing") || cleanWord.endsWith("ed")) correctAnswer = "Verb";
+        else if (verbs.includes(cleanWord)) correctAnswer = "Verb";
+
+        if (userAnswer === correctAnswer) {
+            score++;
+            selectBox.style.backgroundColor = "#00ff99";
+        } else {
+            selectBox.style.backgroundColor = "#ff4d6d";
+        }
+    });
+
+    const percentage = ((score / words.length) * 100).toFixed(2);
+    const resultText = percentage >= 40 ? "PASS" : "FAIL";
+
+    document.getElementById("score").innerHTML = `🎯 ${name}'s Score: ${score} / ${words.length}`;
+    document.getElementById("percentage").innerHTML = `📊 Percentage: ${percentage}%`;
+
+    document.getElementById("wordCount").innerHTML = `📝 Words Used: ${words.length}`;
+    document.getElementById("progressBar").style.width = percentage + "%";
+
+    saveHistory(name, score, percentage, resultText);
+    loadHistory();
+}
+
+/* SAVE HISTORY */
+function saveHistory(name, score, percentage, result) {
+    let history = JSON.parse(localStorage.getItem("history")) || [];
+    history.push({ name, score, percentage, result });
+    localStorage.setItem("history", JSON.stringify(history));
+}
+
+/* LOAD HISTORY */
+function loadHistory() {
+    let history = JSON.parse(localStorage.getItem("history")) || [];
+    let table = document.getElementById("historyTable");
+
+    table.innerHTML = `
+        <tr>
+            <th>Name</th>
+            <th>Score</th>
+            <th>Percentage</th>
+            <th>Result</th>
+        </tr>`;
+
+    history.forEach(student => {
+        table.innerHTML += `
+            <tr>
+                <td>${student.name}</td>
+                <td>${student.score}</td>
+                <td>${student.percentage}%</td>
+                <td>${student.result}</td>
+            </tr>`;
+    });
+}
+
+/* CLEAR HISTORY */
+function clearHistory() {
+    localStorage.removeItem("history");
+    loadHistory();
+}
+
+/* RESET UI */
+function resetResults() {
+    document.getElementById("score").innerHTML = "";
+    document.getElementById("percentage").innerHTML = "";
+    document.getElementById("result").innerHTML = "";
+    document.getElementById("wordCount").innerHTML = "";
+    document.getElementById("progressBar").style.width = "0%";
+}
+
+</script>
+
+</body>
+</html>
